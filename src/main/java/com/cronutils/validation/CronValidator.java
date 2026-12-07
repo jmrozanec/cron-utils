@@ -30,8 +30,20 @@ public class CronValidator implements ConstraintValidator<Cron, String> {
             return true;
         } catch (IllegalArgumentException e) {
             context.disableDefaultConstraintViolation();
-            context.buildConstraintViolationWithTemplate(e.getMessage()).addConstraintViolation();
+            context.buildConstraintViolationWithTemplate(escapeMessageTemplate(e.getMessage())).addConstraintViolation();
             return false;
         }
+    }
+
+    /**
+     * The parser error echoes parts of the validated value. The Jakarta Bean Validation message interpolator
+     * gives the characters '{', '}', '$' and '\' a special meaning in a template, so escape them and report
+     * the message literally instead of interpolating it.
+     */
+    private static String escapeMessageTemplate(String message) {
+        if (message == null) {
+            return null;
+        }
+        return message.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}").replace("$", "\\$");
     }
 }
