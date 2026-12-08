@@ -145,6 +145,18 @@ public class CronMapper {
         );
     }
 
+    /**
+     * Creates a CronMapper that maps a Spring 5.3 expression to a quartz expression.
+     * @return a CronMapper for mapping from Spring 5.3 to quartz
+     */
+    public static CronMapper fromSpring53ToQuartz() {
+        return new CronMapper(
+                CronDefinitionBuilder.instanceDefinitionFor(CronType.SPRING53),
+                CronDefinitionBuilder.instanceDefinitionFor(CronType.QUARTZ),
+                setQuestionMark()
+        );
+    }
+
     public static CronMapper sameCron(final CronDefinition cronDefinition) {
         return new CronMapper(cronDefinition, cronDefinition, sameCron());
     }

@@ -13,14 +13,19 @@
 
 package com.cronutils.mapper;
 
+import com.cronutils.model.Cron;
 import com.cronutils.model.CronType;
 import com.cronutils.model.definition.CronDefinitionBuilder;
+import com.cronutils.model.time.ExecutionTime;
 import com.cronutils.parser.CronParser;
 import org.junit.jupiter.api.Test;
 
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class CronMapperIntegrationTest {
@@ -103,6 +108,90 @@ public class CronMapperIntegrationTest {
         assertEquals(expected, mapping, String.format("Expected [%s] but got [%s]", expected, mapping));
     }
 
+    @Test
+    public void testSpecificTimeSpring53ToQuartz() {
+        final String expression = "15 30 8 10 6 ?";
+        assertEquals("15 30 8 10 6 ? *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse(expression)).asString());
+    }
+
+    @Test
+    public void testEveryDaySpring53ToQuartz() {
+        final String expression = "*/10 0 12 * * *";
+        assertEquals("*/10 0 12 * * ? *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse(expression)).asString());
+    }
+
+    @Test
+    public void testRangeOfDaysOfWeekSpring53ToQuartz() {
+        assertEquals("0 0 9 ? * 2-6 *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 9 * * 1-5")).asString());
+        assertEquals("0 0 9 ? * 2-6 *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 9 ? * MON-FRI")).asString());
+    }
+
+    @Test
+    public void testSundaySpring53ToQuartz() {
+        assertEquals("0 0 9 ? * 1 *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 9 ? * 0")).asString());
+        assertEquals("0 0 9 ? * 1 *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 9 ? * 7")).asString());
+        assertEquals("0 0 9 ? * 1 *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 9 ? * SUN")).asString());
+        assertEquals("0 0 9 ? * 7,1 *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 9 ? * 6,0")).asString());
+    }
+
+    @Test
+    public void testLastDayOfWeekInMonthSpring53ToQuartz() {
+        assertEquals("0 0 0 ? * 6L *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 0 ? * 5L")).asString());
+        assertEquals("0 0 0 ? * 6L *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 0 ? * FRIL")).asString());
+    }
+
+    @Test
+    public void testNthDayOfWeekInMonthSpring53ToQuartz() {
+        assertEquals("0 15 10 ? * 6#3 *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 15 10 ? * 5#3")).asString());
+        assertEquals("0 15 10 ? * 2#1 *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 15 10 ? * MON#1")).asString());
+    }
+
+    @Test
+    public void testLastDayOfMonthSpring53ToQuartz() {
+        assertEquals("0 0 0 L * ? *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 0 L * *")).asString());
+        assertEquals("0 0 0 L-3 * ? *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 0 L-3 * ?")).asString());
+    }
+
+    @Test
+    public void testNearestWeekdaySpring53ToQuartz() {
+        assertEquals("0 0 0 15W * ? *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 0 15W * ?")).asString());
+        assertEquals("0 0 0 LW * ? *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("0 0 0 LW * *")).asString());
+    }
+
+    @Test
+    public void testNicknameSpring53ToQuartz() {
+        assertEquals("0 0 0 * * ? *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("@daily")).asString());
+        assertEquals("0 0 0 ? * 1 *", CronMapper.fromSpring53ToQuartz().map(spring53Parser().parse("@weekly")).asString());
+    }
+
+    /**
+     * Quartz does not support a day of month and a day of week in the same expression.
+     */
+    @Test
+    public void testDayOfMonthAndDayOfWeekSpring53ToQuartz() {
+        final Cron cron = spring53Parser().parse("0 0 0 1 * MON");
+        assertThrows(IllegalArgumentException.class, () -> CronMapper.fromSpring53ToQuartz().map(cron));
+    }
+
+    @Test
+    public void testSameExecutionTimesSpring53ToQuartz() {
+        final ZonedDateTime start = ZonedDateTime.of(2025, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC);
+        for (final String expression : Arrays.asList("*/10 0 12 * * *", "0 0 9 * * 1-5", "0 0 9 ? * 6,0", "0 0 0 ? * 5L",
+                "0 15 10 ? * 5#3", "0 0 0 L * *", "0 0 0 L-3 * ?", "0 0 0 15W * ?", "0 0 0 LW * *")) {
+            final Cron spring53 = spring53Parser().parse(expression);
+            final Cron quartz = CronMapper.fromSpring53ToQuartz().map(spring53);
+            final ExecutionTime spring53Time = ExecutionTime.forCron(spring53);
+            final ExecutionTime quartzTime = ExecutionTime.forCron(quartz);
+            ZonedDateTime spring53Next = start;
+            ZonedDateTime quartzNext = start;
+            for (int i = 0; i < 12; i++) {
+                spring53Next = spring53Time.nextExecution(spring53Next).orElseThrow();
+                quartzNext = quartzTime.nextExecution(quartzNext).orElseThrow();
+                assertEquals(spring53Next, quartzNext, String.format("%s mapped to %s", expression, quartz.asString()));
+            }
+        }
+    }
+
     private CronParser cron4jParser() {
         return new CronParser(CronDefinitionBuilder.instanceDefinitionFor(CronType.CRON4J));
     }
@@ -113,5 +202,9 @@ public class CronMapperIntegrationTest {
 
     private CronParser unixParser() {
         return new CronParser(CronDefinitionBuilder.instanceDefinitionFor(CronType.UNIX));
+    }
+
+    private CronParser spring53Parser() {
+        return new CronParser(CronDefinitionBuilder.instanceDefinitionFor(CronType.SPRING53));
     }
 }
