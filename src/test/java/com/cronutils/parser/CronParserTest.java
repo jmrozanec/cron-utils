@@ -29,6 +29,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -36,6 +37,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.Mockito.when;
@@ -219,6 +221,19 @@ public class CronParserTest {
         parser = new CronParser(CronDefinitionBuilder.instanceDefinitionFor(CronType.QUARTZ));
         Cron cron = parser.parse(multicron);
         assertEquals(multicron, cron.asString());
+    }
+
+    @Test
+    public void testParseMulticronWithManyAlternatives() {
+        final int alternatives = 32000;
+        final StringBuilder seconds = new StringBuilder("0");
+        for (int j = 1; j < alternatives; j++) {
+            seconds.append("|0");
+        }
+        final String multicron = seconds + " * * * * ?";
+        parser = new CronParser(CronDefinitionBuilder.instanceDefinitionFor(CronType.QUARTZ));
+        Cron cron = assertTimeoutPreemptively(Duration.ofSeconds(10), () -> parser.parse(multicron));
+        assertEquals(alternatives, ((CompositeCron) cron).getCrons().size());
     }
 
     @Test
