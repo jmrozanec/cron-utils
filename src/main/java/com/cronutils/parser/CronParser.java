@@ -128,16 +128,18 @@ public class CronParser {
             return new CompositeCron(crons);
         }
         if(expression.contains("|")){
-            List<String> crons = new ArrayList<>();
-            int cronscount = Arrays.stream(expression.split("\\s+")).mapToInt(s->s.split("\\|").length).max().orElse(0);
+            final String[] fields = expression.split("\\s+");
+            final String[][] alternatives = new String[fields.length][];
+            int cronscount = 0;
+            for(int i=0; i<fields.length; i++){
+                alternatives[i] = fields[i].indexOf('|') < 0 ? null : fields[i].split("\\|");
+                cronscount = Math.max(cronscount, alternatives[i] == null ? 1 : alternatives[i].length);
+            }
+            List<String> crons = new ArrayList<>(cronscount);
             for(int j=0; j<cronscount; j++){
                 StringBuilder builder = new StringBuilder();
-                for(String s : expression.split("\\s+")){
-                    if(s.contains("|")){
-                        builder.append(String.format("%s ", s.split("\\|")[j]));
-                    }else{
-                        builder.append(String.format("%s ", s));
-                    }
+                for(int i=0; i<fields.length; i++){
+                    builder.append(String.format("%s ", alternatives[i] == null ? fields[i] : alternatives[i][j]));
                 }
                 crons.add(builder.toString().trim());
             }
