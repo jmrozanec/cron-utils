@@ -22,6 +22,7 @@ import com.cronutils.model.field.CronFieldName;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
@@ -163,9 +164,10 @@ public interface ExecutionTime {
      * @param startDate - Start date. If null, a NullPointerException will be raised.
      * @param endDate - End date. If null, a NullPointerException will be raised.
      * @return count of executions
+     * @throws ArithmeticException if the count exceeds Integer.MAX_VALUE
      */
     default int countExecutions(ZonedDateTime startDate, ZonedDateTime endDate) {
-        return getExecutionDates(startDate, endDate).size();
+        return visitExecutions(firstExecution(startDate, endDate), endDate, ignored -> { });
     }
 
     /**
@@ -177,17 +179,30 @@ public interface ExecutionTime {
      * @return list of date times
      */
     default List<ZonedDateTime> getExecutionDates(ZonedDateTime startDate, ZonedDateTime endDate) {
+        ZonedDateTime first = firstExecution(startDate, endDate);
+        if (first == null) {
+            return Collections.emptyList();
+        }
+        List<ZonedDateTime> executions = new ArrayList<>();
+        visitExecutions(first, endDate, executions::add);
+        return executions;
+    }
+
+    private ZonedDateTime firstExecution(ZonedDateTime startDate, ZonedDateTime endDate) {
         if (endDate.equals(startDate) || endDate.isBefore(startDate)) {
             throw new IllegalArgumentException("endDate should take place later in time than startDate");
         }
-        List<ZonedDateTime> executions = new ArrayList<>();
-        ZonedDateTime nextExecutionDate = nextExecution(startDate).orElse(null);
+        return nextExecution(startDate).orElse(null);
+    }
 
-        if (nextExecutionDate == null) return Collections.emptyList();
-        while(nextExecutionDate != null && (nextExecutionDate.isBefore(endDate) || nextExecutionDate.equals(endDate))){
-            executions.add(nextExecutionDate);
-            nextExecutionDate = nextExecution(nextExecutionDate).orElse(null);
+    // Share the range boundaries without retaining each date for count-only callers.
+    private int visitExecutions(ZonedDateTime next, ZonedDateTime endDate, Consumer<ZonedDateTime> visitor) {
+        int count = 0;
+        while (next != null && (next.isBefore(endDate) || next.equals(endDate))) {
+            visitor.accept(next);
+            count = Math.incrementExact(count);
+            next = nextExecution(next).orElse(null);
         }
-        return executions;
+        return count;
     }
 }
