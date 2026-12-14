@@ -52,6 +52,10 @@ public class FieldValueGeneratorFactory {
 
     public static FieldValueGenerator createDayOfMonthValueGeneratorInstance(final CronField cronField, final int year, final int month) {
         final FieldExpression fieldExpression = cronField.getExpression();
+        if (fieldExpression instanceof And) {
+            // Each list item needs the same calendar context as a standalone day-of-month expression.
+            return new AndFieldValueGenerator(cronField, child -> createDayOfMonthValueGeneratorInstance(child, year, month));
+        }
         if (fieldExpression instanceof On) {
             final On on = (On) fieldExpression;
             if (!SpecialChar.NONE.equals(on.getSpecialChar().getValue())) {

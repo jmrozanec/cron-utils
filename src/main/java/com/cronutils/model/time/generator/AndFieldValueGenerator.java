@@ -26,8 +26,15 @@ import java.util.List;
 class AndFieldValueGenerator extends FieldValueGenerator {
     private static final Logger log = LoggerFactory.getLogger(AndFieldValueGenerator.class);
 
+    private final Function<CronField, FieldValueGenerator> childGenerator;
+
     public AndFieldValueGenerator(final CronField cronField) {
+        this(cronField, AndFieldValueGenerator::createCandidateGeneratorInstance);
+    }
+
+    AndFieldValueGenerator(final CronField cronField, final Function<CronField, FieldValueGenerator> childGenerator) {
         super(cronField);
+        this.childGenerator = childGenerator;
     }
 
     @Override
@@ -88,7 +95,7 @@ class AndFieldValueGenerator extends FieldValueGenerator {
         final And and = (And) cronField.getExpression();
         boolean match = false;
         for (final FieldExpression expression : and.getExpressions()) {
-            match = match || createCandidateGeneratorInstance(new CronField(cronField.getField(), expression, cronField.getConstraints())).isMatch(value);
+            match = match || childGenerator.apply(new CronField(cronField.getField(), expression, cronField.getConstraints())).isMatch(value);
         }
         return match;
     }
@@ -104,7 +111,7 @@ class AndFieldValueGenerator extends FieldValueGenerator {
         for (final FieldExpression expression : and.getExpressions()) {
             candidates.add(
                     function.apply(
-                                createCandidateGeneratorInstance(new CronField(cronField.getField(), expression, cronField.getConstraints()))
+                                childGenerator.apply(new CronField(cronField.getField(), expression, cronField.getConstraints()))
                     )
             );
         }
@@ -118,7 +125,7 @@ class AndFieldValueGenerator extends FieldValueGenerator {
         return filteredCandidates;
     }
 
-    private FieldValueGenerator createCandidateGeneratorInstance(final CronField cronField) {
+    private static FieldValueGenerator createCandidateGeneratorInstance(final CronField cronField) {
         final FieldExpression expression = cronField.getExpression();
         if (expression instanceof Always) {
             return new AlwaysFieldValueGenerator(cronField);

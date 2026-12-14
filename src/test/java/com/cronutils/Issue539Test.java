@@ -8,10 +8,8 @@ import org.junit.jupiter.api.Test;
 
 import java.time.ZonedDateTime;
 
-import org.junit.jupiter.api.Disabled;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@Disabled
 public class Issue539Test {
 
     private final CronParser parser = new CronParser(CronDefinitionBuilder.defineCron()
@@ -32,10 +30,21 @@ public class Issue539Test {
         ZonedDateTime thirtiethOfMonth = ZonedDateTime.parse("2022-04-30T00:00:00+00:00");
 
 
-        assertEquals(ExecutionTime.forCron(cron).nextExecution(thirdOfMonth).get(), fifteenthOfMonth);
+        assertEquals(fifteenthOfMonth, ExecutionTime.forCron(cron).nextExecution(thirdOfMonth).get());
 
-        // Fails
-        assertEquals(ExecutionTime.forCron(cron).nextExecution(twentiethOfMonth).get(), thirtiethOfMonth);
+        assertEquals(thirtiethOfMonth, ExecutionTime.forCron(cron).nextExecution(twentiethOfMonth).get());
+    }
+
+    @Test
+    public void testLastDayInListTracksTheCurrentMonth() {
+        ExecutionTime schedule = ExecutionTime.forCron(parser.parse("0 0 15,L * *").validate());
+        ZonedDateTime march = ZonedDateTime.parse("2024-03-01T00:00:00Z");
+        ZonedDateTime leapDay = march.minusDays(1);
+
+        assertEquals(leapDay, schedule.lastExecution(march).get());
+        assertEquals(leapDay, schedule.nextExecution(march.minusDays(2)).get());
+        assertEquals(march.plusDays(14), schedule.nextExecution(leapDay).get());
+        assertEquals(march.plusDays(30), schedule.nextExecution(march.plusDays(14)).get());
     }
 
     @Test
@@ -47,8 +56,8 @@ public class Issue539Test {
         ZonedDateTime thirtiethOfMonth = ZonedDateTime.parse("2022-04-30T00:00:00+00:00");
 
 
-        assertEquals(ExecutionTime.forCron(cron).nextExecution(thirdOfMonth).get(), thirtiethOfMonth);
-        assertEquals(ExecutionTime.forCron(cron).nextExecution(twentiethOfMonth).get(), thirtiethOfMonth);
+        assertEquals(thirtiethOfMonth, ExecutionTime.forCron(cron).nextExecution(thirdOfMonth).get());
+        assertEquals(thirtiethOfMonth, ExecutionTime.forCron(cron).nextExecution(twentiethOfMonth).get());
     }
 
 }
