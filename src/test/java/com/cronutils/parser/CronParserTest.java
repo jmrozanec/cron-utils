@@ -32,6 +32,7 @@ import org.mockito.MockitoAnnotations;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,6 +51,17 @@ public class CronParserTest {
     @BeforeEach
     public void setUp() {
         MockitoAnnotations.initMocks(this);
+    }
+
+    @Test
+    public void lowercaseFridayParsesUnderTurkishLocale() {
+        final Locale original = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+            validateExpression(CronType.UNIX, "0 9 * * fri");
+        } finally {
+            Locale.setDefault(original);
+        }
     }
 
     @Test

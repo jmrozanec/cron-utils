@@ -143,7 +143,7 @@ public class CronParser {
             }
             return new CompositeCron(crons.stream().map(this::parse).collect(Collectors.toList()));
         }else{
-            final String[] expressionParts = replaced.toUpperCase().split(" ");
+            final String[] expressionParts = replaced.toUpperCase(Locale.ROOT).split(" ");
             final int expressionLength = expressionParts.length;
             String fieldWithTrailingCommas = Arrays.stream(expressionParts).filter(x -> x.endsWith(",")).findAny().orElse(null);
             if(fieldWithTrailingCommas!=null){
