@@ -12,8 +12,9 @@
  */
 package com.cronutils.utils;
 
-import java.time.Duration;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Collections;
 import java.util.List;
 
@@ -25,17 +26,24 @@ public class DateUtils {
     }
 
     public static int workdaysCount(ZonedDateTime startDate, ZonedDateTime endDate, List<ZonedDateTime> holidays, WeekendPolicy weekendPolicy){
+        LocalDate start = startDate.toLocalDate();
+        LocalDate end = endDate.withZoneSameInstant(startDate.getZone()).toLocalDate();
+        if (end.isBefore(start)) {
+            return 0;
+        }
+
+        // Count calendar dates, not elapsed 24-hour periods across DST changes.
+        long days = ChronoUnit.DAYS.between(start, end) + 1;
+        long workdays = days / 7 * 5;
+        for (int i = 0; i < days % 7; i++) {
+            if (weekendPolicy.isWorkday(start.getDayOfWeek().plus(i))) {
+                workdays++;
+            }
+        }
+
         Collections.sort(holidays);
         holidays = holidaysInRange(startDate, endDate, holidays);
-        int daysToWeekend = WeekendPolicy.daysToWeekend(weekendPolicy, startDate);
-        int daysFromWeekend = WeekendPolicy.daysFromWeekend(weekendPolicy, endDate);
-        int daysBetween = (int)Duration.between(startDate, endDate).toDays()+1;
-
-        //2+ [xxx+2]/7*5
-        int tmpWeekdays = (daysBetween-daysToWeekend-daysFromWeekend-2)/7*5;
-        tmpWeekdays = tmpWeekdays-holidays.size();
-
-        return tmpWeekdays+daysToWeekend+daysFromWeekend;
+        return Math.toIntExact(workdays - holidays.size());
     }
 
     private static List<ZonedDateTime> holidaysInRange(ZonedDateTime startDate, ZonedDateTime endDate, List<ZonedDateTime> holidays){
