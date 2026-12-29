@@ -6,11 +6,43 @@ import com.cronutils.model.Cron;
 import com.cronutils.model.CronType;
 import com.cronutils.model.definition.CronDefinition;
 import com.cronutils.model.definition.CronDefinitionBuilder;
+import com.cronutils.model.definition.TestCronDefinitionsFactory;
 
 import static com.cronutils.model.field.expression.FieldExpressionFactory.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class CronBuilderQuartzIntegrationTest {
+
+    private CronBuilder cronWithDayOfYear() {
+        return CronBuilder.cron(TestCronDefinitionsFactory.withDayOfYearDefinitionWhereYearAndDoYOptionals())
+                .withSecond(on(0))
+                .withMinute(on(0))
+                .withHour(on(0))
+                .withMonth(on(1))
+                .withYear(always())
+                .withDoY(on(5));
+    }
+
+    @Test
+    void shouldRejectDayOfYearWhenBothOtherDayFieldsAreMissing() {
+        assertThrows(IllegalArgumentException.class, cronWithDayOfYear()::instance);
+    }
+
+    @Test
+    void shouldRejectDayOfYearWithoutDayOfWeek() {
+        assertThrows(IllegalArgumentException.class, cronWithDayOfYear().withDoM(questionMark())::instance);
+    }
+
+    @Test
+    void shouldRejectDayOfYearWithoutDayOfMonth() {
+        assertThrows(IllegalArgumentException.class, cronWithDayOfYear().withDoW(questionMark())::instance);
+    }
+
+    @Test
+    void shouldAllowDayOfYearWhenBothOtherDayFieldsAreQuestionMarks() {
+        Cron cron = cronWithDayOfYear().withDoM(questionMark()).withDoW(questionMark()).instance();
+        assertEquals("0 0 0 ? 1 ? * 5", cron.asString());
+    }
 
     @Test
     void shouldAllowBothDoWAndDoMWhenAlways() {
