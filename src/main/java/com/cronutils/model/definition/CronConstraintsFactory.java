@@ -35,8 +35,10 @@ public class CronConstraintsFactory {
             public boolean validate(Cron cron) {
                 CronField dayOfYearField = cron.retrieve(CronFieldName.DAY_OF_YEAR);
                 if (dayOfYearField != null && !(dayOfYearField.getExpression() instanceof QuestionMark)) {
-                    return cron.retrieve(CronFieldName.DAY_OF_WEEK).getExpression() instanceof QuestionMark
-                            && cron.retrieve(CronFieldName.DAY_OF_MONTH).getExpression() instanceof QuestionMark;
+                    final CronField dayOfWeekField = cron.retrieve(CronFieldName.DAY_OF_WEEK);
+                    final CronField dayOfMonthField = cron.retrieve(CronFieldName.DAY_OF_MONTH);
+                    return dayOfWeekField != null && dayOfWeekField.getExpression() instanceof QuestionMark
+                            && dayOfMonthField != null && dayOfMonthField.getExpression() instanceof QuestionMark;
                 }
 
                 return true;
