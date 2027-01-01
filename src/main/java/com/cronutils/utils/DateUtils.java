@@ -13,6 +13,7 @@
 package com.cronutils.utils;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -27,7 +28,7 @@ public class DateUtils {
 
     public static int workdaysCount(ZonedDateTime startDate, ZonedDateTime endDate, List<ZonedDateTime> holidays, WeekendPolicy weekendPolicy){
         Collections.sort(holidays);
-        holidays = holidaysInRange(startDate, endDate, holidays);
+        holidays = holidaysInRange(startDate.toLocalDate(), endDate.toLocalDate(), holidays);
         int daysToWeekend = WeekendPolicy.daysToWeekend(weekendPolicy, startDate);
         int daysFromWeekend = WeekendPolicy.daysFromWeekend(weekendPolicy, endDate);
         int daysBetween = (int)Duration.between(startDate, endDate).toDays()+1;
@@ -39,10 +40,11 @@ public class DateUtils {
         return tmpWeekdays+daysToWeekend+daysFromWeekend;
     }
 
-    private static List<ZonedDateTime> holidaysInRange(ZonedDateTime startDate, ZonedDateTime endDate, List<ZonedDateTime> holidays){
+    private static List<ZonedDateTime> holidaysInRange(LocalDate startDate, LocalDate endDate, List<ZonedDateTime> holidays){
         List<ZonedDateTime> inRange = new ArrayList<>();
         for(ZonedDateTime holiday : holidays){
-            if(!holiday.isBefore(startDate) && !holiday.isAfter(endDate)){
+            LocalDate date = holiday.toLocalDate();
+            if(!date.isBefore(startDate) && !date.isAfter(endDate)){
                 inRange.add(holiday);
             }
         }

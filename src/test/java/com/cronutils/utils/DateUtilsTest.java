@@ -51,6 +51,31 @@ public class DateUtilsTest {
     }
 
     @Test
+    public void workdaysCountIncludesHolidayBeforeStartTimeOnFirstDay() {
+        ZonedDateTime start = ZonedDateTime.parse("2026-10-05T09:00:00Z");
+
+        assertEquals(4, DateUtils.workdaysCount(start, start.plusDays(4),
+                Arrays.asList(start.withHour(0)), WeekendPolicy.SATURDAY_SUNDAY));
+    }
+
+    @Test
+    public void workdaysCountIncludesHolidayAfterEndTimeOnLastDay() {
+        ZonedDateTime end = ZonedDateTime.parse("2026-10-09T09:00:00Z");
+
+        assertEquals(4, DateUtils.workdaysCount(end.minusDays(4), end,
+                Arrays.asList(end.withHour(12)), WeekendPolicy.SATURDAY_SUNDAY));
+    }
+
+    @Test
+    public void workdaysCountIncludesMidnightHolidaysOnBothBoundaryDates() {
+        ZonedDateTime start = ZonedDateTime.parse("2026-10-05T09:00:00Z");
+        ZonedDateTime end = start.plusDays(4);
+
+        assertEquals(3, DateUtils.workdaysCount(start, end,
+                Arrays.asList(start.withHour(0), end.withHour(0)), WeekendPolicy.SATURDAY_SUNDAY));
+    }
+
+    @Test
     public void workdaysCountPolicyThursday() throws Exception {
         LocalDate date = LocalDate.of(2018, 1, 6);//this is a saturday
         int daysToEndDate = 1;//sunday
